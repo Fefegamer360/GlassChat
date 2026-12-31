@@ -20,7 +20,6 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
-import androidx.savedstate.ViewTreeSavedStateRegistryOwner
 
 data class ChatItem(val name: String, val message: String, val time: String, val unread: Int = 0)
 
@@ -84,8 +83,12 @@ class WhatsAppAccessibilityService : AccessibilityService(), LifecycleOwner, Sav
         val view = ComposeView(this).apply {
             // AccessibilityService is not a LifecycleOwner by default. ComposeView needs
             // an explicit owner when attached directly to a WindowManager overlay.
-            ViewTreeSavedStateRegistryOwner.set(this, this@WhatsAppAccessibilityService)
-            androidx.lifecycle.ViewTreeLifecycleOwner.set(this, this@WhatsAppAccessibilityService)
+            Class.forName("androidx.savedstate.ViewTreeSavedStateRegistryOwner")
+                .getMethod("set", android.view.View::class.java, SavedStateRegistryOwner::class.java)
+                .invoke(null, this, this@WhatsAppAccessibilityService)
+            Class.forName("androidx.lifecycle.ViewTreeLifecycleOwner")
+                .getMethod("set", android.view.View::class.java, LifecycleOwner::class.java)
+                .invoke(null, this, this@WhatsAppAccessibilityService)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent { GlassChatScreen(chats, ::openChat, ::scrollWhatsApp) { suppressedForSession = true; hideOverlay() } }
         }
