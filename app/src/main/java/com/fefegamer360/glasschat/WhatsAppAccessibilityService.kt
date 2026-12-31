@@ -14,10 +14,16 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewTreeLifecycleOwner
 
 data class ChatItem(val name: String, val message: String, val time: String, val unread: Int = 0)
 
-class WhatsAppAccessibilityService : AccessibilityService() {
+class WhatsAppAccessibilityService : AccessibilityService(), LifecycleOwner {
+    private val lifecycleRegistry = LifecycleRegistry(this)
+    override val lifecycle: Lifecycle get() = lifecycleRegistry
     private val handler = Handler(Looper.getMainLooper())
     private var windowManager: WindowManager? = null
     private var overlay: ComposeView? = null
@@ -29,6 +35,9 @@ class WhatsAppAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        lifecycleRegistry.currentState = Lifecycle.State.CREATED
+        lifecycleRegistry.currentState = Lifecycle.State.STARTED
+        lifecycleRegistry.currentState = Lifecycle.State.RESUMED
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
     }
 
@@ -66,6 +75,9 @@ class WhatsAppAccessibilityService : AccessibilityService() {
     private fun showOverlay() {
         if (active || suppressedForSession) return
         val view = ComposeView(this).apply {
+            // AccessibilityService is not a LifecycleOwner by default. ComposeView needs
+            // an explicit owner when attached directly to a WindowManager overlay.
+            ViewTreeLifecycleOwner.set(this, this@WhatsAppAccessibilityService)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent { GlassChatScreen(chats, ::openChat, ::scrollWhatsApp) { suppressedForSession = true; hideOverlay() } }
         }
@@ -163,5 +175,9 @@ class WhatsAppAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() = hideOverlay()
-    override fun onDestroy() { hideOverlay(); super.onDestroy() }
+    override fun onDestroy() {
+        hideOverlay()
+        lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
+        super.onDestroy()
+    }
 }
