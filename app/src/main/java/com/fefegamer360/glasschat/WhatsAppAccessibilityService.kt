@@ -17,12 +17,18 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.ViewTreeSavedStateRegistryOwner
 
 data class ChatItem(val name: String, val message: String, val time: String, val unread: Int = 0)
 
-class WhatsAppAccessibilityService : AccessibilityService(), LifecycleOwner {
+class WhatsAppAccessibilityService : AccessibilityService(), LifecycleOwner, SavedStateRegistryOwner {
     private val lifecycleRegistry = LifecycleRegistry(this)
     override val lifecycle: Lifecycle get() = lifecycleRegistry
+    private val savedStateController = SavedStateRegistryController.create(this)
+    override val savedStateRegistry: SavedStateRegistry get() = savedStateController.savedStateRegistry
     private val handler = Handler(Looper.getMainLooper())
     private var windowManager: WindowManager? = null
     private var overlay: ComposeView? = null
@@ -34,6 +40,8 @@ class WhatsAppAccessibilityService : AccessibilityService(), LifecycleOwner {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        savedStateController.performAttach()
+        savedStateController.performRestore(null)
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
         lifecycleRegistry.currentState = Lifecycle.State.STARTED
         lifecycleRegistry.currentState = Lifecycle.State.RESUMED
@@ -76,9 +84,8 @@ class WhatsAppAccessibilityService : AccessibilityService(), LifecycleOwner {
         val view = ComposeView(this).apply {
             // AccessibilityService is not a LifecycleOwner by default. ComposeView needs
             // an explicit owner when attached directly to a WindowManager overlay.
-            Class.forName("androidx.lifecycle.ViewTreeLifecycleOwner")
-                .getMethod("set", android.view.View::class.java, LifecycleOwner::class.java)
-                .invoke(null, this, this@WhatsAppAccessibilityService)
+            ViewTreeSavedStateRegistryOwner.set(this, this@WhatsAppAccessibilityService)
+            androidx.lifecycle.ViewTreeLifecycleOwner.set(this, this@WhatsAppAccessibilityService)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent { GlassChatScreen(chats, ::openChat, ::scrollWhatsApp) { suppressedForSession = true; hideOverlay() } }
         }
