@@ -11,8 +11,26 @@ android {
         applicationId = "com.fefegamer360.glasschat"
         minSdk = 33
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
+    }
+
+    signingConfigs {
+        create("glasschat") {
+            storeFile = file("glasschat-release.jks")
+            storePassword = System.getenv("GLASSCHAT_KEYSTORE_PASSWORD")
+                ?: error("Missing GLASSCHAT_KEYSTORE_PASSWORD GitHub Actions secret")
+            keyAlias = System.getenv("GLASSCHAT_KEY_ALIAS")
+                ?: error("Missing GLASSCHAT_KEY_ALIAS GitHub Actions secret")
+            keyPassword = System.getenv("GLASSCHAT_KEY_PASSWORD")
+                ?: error("Missing GLASSCHAT_KEY_PASSWORD GitHub Actions secret")
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("glasschat")
+        }
     }
 
     buildFeatures { compose = true }
