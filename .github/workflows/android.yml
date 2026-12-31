@@ -33,11 +33,21 @@ jobs:
           if [ -d "$ANDROID_HOME/platforms/android-37.0" ] && [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
             ln -s "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
           fi
+      - name: Restore persistent signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.GLASSCHAT_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "Missing GLASSCHAT_KEYSTORE_BASE64 secret"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 --decode > app/glasschat-release.jks
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.4.1'
       - name: Build APK
+        env:
+          GLASSCHAT_KEYSTORE_PASSWORD: ${{ secrets.GLASSCHAT_KEYSTORE_PASSWORD }}
+          GLASSCHAT_KEY_ALIAS: ${{ secrets.GLASSCHAT_KEY_ALIAS }}
+          GLASSCHAT_KEY_PASSWORD: ${{ secrets.GLASSCHAT_KEY_PASSWORD }}
         run: gradle --no-daemon :app:assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
